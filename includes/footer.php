@@ -35,6 +35,7 @@
 				  </div>
 				  <ul class="quick-links" style="list-style: none; padding: 0; margin: 0;">
 					<li class="mb-2"><a href="<?php echo $base_url; ?>company-incorporation"><i class="fas fa-angle-right mr-2 text-primary" style="font-size: 12px;"></i>Company Incorporations</a></li>
+					<li class="mb-2"><a href="<?php echo $base_url; ?>company-struck-off"><i class="fas fa-angle-right mr-2 text-primary" style="font-size: 12px;"></i>Company Struck Off List</a></li>
 					<li class="mb-2"><a href="<?php echo $base_url; ?>nic"><i class="fas fa-angle-right mr-2 text-primary" style="font-size: 12px;"></i>NIC 2025 Activity Codes</a></li>
 					<li class="mb-2"><a href="<?php echo $base_url; ?>pincode-finder"><i class="fas fa-angle-right mr-2 text-primary" style="font-size: 12px;"></i>PIN Code Finder (Cascading)</a></li>
 					<li class="mb-2"><a href="<?php echo $base_url; ?>pincode"><i class="fas fa-angle-right mr-2 text-primary" style="font-size: 12px;"></i>PIN Code by Number</a></li>
@@ -111,6 +112,8 @@
 					<a href="<?php echo $base_url; ?>pincode-by-locality" style="color: #cbd5e1; text-decoration: none;" class="footer-service-item">PIN by Locality</a>
 					<span class="text-muted" style="color: #475569 !important;">&bull;</span>
 					<a href="<?php echo $base_url; ?>company-incorporation" style="color: #cbd5e1; text-decoration: none;" class="footer-service-item">Company Incorporation (CIN)</a>
+					<span class="text-muted" style="color: #475569 !important;">&bull;</span>
+					<a href="<?php echo $base_url; ?>company-struck-off" style="color: #cbd5e1; text-decoration: none;" class="footer-service-item">Company Struck Off</a>
 					<span class="text-muted" style="color: #475569 !important;">&bull;</span>
 					<a href="<?php echo $base_url; ?>nic" style="color: #cbd5e1; text-decoration: none;" class="footer-service-item">NIC 2025 Codes</a>
 					<span class="text-muted" style="color: #475569 !important;">&bull;</span>

@@ -143,6 +143,7 @@ ServerSignature Off
 
     # 1. Search tool detail URLs
     RewriteRule ^company-incorporation/([a-zA-Z0-9_\-]+)/?$ company-incorporation.php?cin=$1 [L,QSA]
+    RewriteRule ^company-struck-off/([a-zA-Z0-9_\-]+)/?$ company-struck-off.php?cin=$1 [L,QSA]
     RewriteRule ^pincode/([0-9]+)/?$ pincode.php?pincode=$1 [L,QSA]
     RewriteRule ^bank-ifsc/([a-zA-Z0-9]+)/?$ bank-ifsc.php?ifsc=$1 [L,QSA]
     RewriteRule ^bank-ifsc-by-branch-name/([^/]+)/?$ bank-ifsc-by-branch-name.php?branch=$1 [L,QSA]
