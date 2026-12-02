@@ -1976,6 +1976,48 @@ function get_git_commit_hash() {
 }
 if (!defined('GIT_VERSION')) define('GIT_VERSION', 'v1.1.0');
 if (!defined('GIT_COMMIT_HASH')) define('GIT_COMMIT_HASH', get_git_commit_hash());
+
+/**
+ * Ensure the dedicated companies_struck_off table exists.
+ */
+function init_struck_off_table() {
+    global $con;
+    if (!$con) return false;
+    try {
+        $sql = "CREATE TABLE IF NOT EXISTS `companies_struck_off` (
+            `id` int NOT NULL AUTO_INCREMENT,
+            `category` enum('INDIAN','LLP','FOREIGN') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'INDIAN',
+            `cin` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+            `company_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+            `class` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT '',
+            `company_type` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT '',
+            `activity_code` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT '',
+            `roc_name` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT '',
+            `strike_off_date` date DEFAULT NULL,
+            `registration_date` date DEFAULT NULL,
+            `report_month` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+            `section_notice` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT 'Section 248',
+            `reason` text COLLATE utf8mb4_unicode_ci,
+            `status` varchar(25) COLLATE utf8mb4_unicode_ci DEFAULT 'STRUCK_OFF',
+            `created_by` int DEFAULT '1',
+            `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+            `updated_by` int DEFAULT '1',
+            `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `unique_cin` (`cin`),
+            KEY `idx_category` (`category`),
+            KEY `idx_company_name` (`company_name`),
+            KEY `idx_strike_off_date` (`strike_off_date`),
+            KEY `idx_report_month` (`report_month`),
+            KEY `idx_roc_name` (`roc_name`),
+            KEY `idx_status` (`status`),
+            FULLTEXT KEY `ft_company_name` (`company_name`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+        return (bool) @mysqli_query($con, $sql);
+    } catch (Throwable $e) {
+        return false;
+    }
+}
 ?>
 
 
