@@ -116,6 +116,12 @@ $table_meta_map = [
         'desc' => 'MCA corporate entity registry (Companies & LLPs)',
         'group' => 'core'
     ],
+    'companies_struck_off' => [
+        'title' => 'Companies Struck Off (Section 248)',
+        'icon' => 'fas fa-ban',
+        'desc' => 'MCA struck-off & dissolved companies and LLPs',
+        'group' => 'core'
+    ],
     'bank_ifsc' => [
         'title' => 'Bank IFSC & MICR Directory',
         'icon' => 'fas fa-university',

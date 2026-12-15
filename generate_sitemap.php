@@ -26,6 +26,8 @@ function generate_main_sitemap_xml($base = null) {
         'terms-and-conditions' => ['priority' => '0.3', 'changefreq' => 'monthly'],
         'disclaimer' => ['priority' => '0.3', 'changefreq' => 'monthly'],
         'company-incorporation' => ['priority' => '0.9', 'changefreq' => 'daily'],
+        'company-struck-off' => ['priority' => '0.9', 'changefreq' => 'daily'],
+        'visa-in-india' => ['priority' => '0.9', 'changefreq' => 'weekly'],
         'nic' => ['priority' => '0.9', 'changefreq' => 'daily'],
         'pincode' => ['priority' => '0.9', 'changefreq' => 'daily'],
         'pincode-by-locality' => ['priority' => '0.9', 'changefreq' => 'daily'],
