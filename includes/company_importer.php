@@ -454,7 +454,12 @@ function import_mca_struck_off_excel($filePath, $con, $forcedReportMonth = null)
         $flushStruckBatch = function(&$batch) use ($con, &$stats) {
             if (empty($batch)) return;
 
+            if (function_exists('init_struck_off_table')) {
+                init_struck_off_table();
+            }
+
             $valuesSql = [];
+            $struckValuesSql = [];
             foreach ($batch as $row) {
                 $cCategory = mysqli_real_escape_string($con, $row['category']);
                 $cCin = mysqli_real_escape_string($con, substr($row['cin'], 0, 50));
@@ -463,10 +468,31 @@ function import_mca_struck_off_excel($filePath, $con, $forcedReportMonth = null)
                 $cType = mysqli_real_escape_string($con, substr($row['company_type'], 0, 100));
                 $cAct = mysqli_real_escape_string($con, substr($row['activity_code'], 0, 50));
                 $cMonth = mysqli_real_escape_string($con, substr($row['report_month'], 0, 20));
+                $cStrikeDate = !empty($row['strike_off_date']) ? "'" . mysqli_real_escape_string($con, $row['strike_off_date']) . "'" : "NULL";
 
                 $valuesSql[] = "('$cCategory', '$cCin', '$cName', '$cClass', '$cType', '$cAct', 'STRUCK_OFF', '$cMonth')";
+                $struckValuesSql[] = "('$cCategory', '$cCin', '$cName', '$cClass', '$cType', '$cAct', $cStrikeDate, '$cMonth', 'Section 248', 'STRUCK_OFF')";
             }
 
+            // 1. Sync into dedicated companies_struck_off table
+            $struckSql = "INSERT INTO `companies_struck_off`
+                    (`category`, `cin`, `company_name`, `class`, `company_type`, `activity_code`, `strike_off_date`, `report_month`, `section_notice`, `status`)
+                    VALUES " . implode(",\n", $struckValuesSql) . "
+                    ON DUPLICATE KEY UPDATE
+                        `company_name` = IF(VALUES(`company_name`) != '', VALUES(`company_name`), `company_name`),
+                        `category` = IF(VALUES(`category`) != '', VALUES(`category`), `category`),
+                        `class` = IF(VALUES(`class`) != '', VALUES(`class`), `class`),
+                        `company_type` = IF(VALUES(`company_type`) != '', VALUES(`company_type`), `company_type`),
+                        `activity_code` = IF(VALUES(`activity_code`) != '', VALUES(`activity_code`), `activity_code`),
+                        `strike_off_date` = COALESCE(VALUES(`strike_off_date`), `strike_off_date`),
+                        `report_month` = IF(VALUES(`report_month`) != '', VALUES(`report_month`), `report_month`),
+                        `status` = 'STRUCK_OFF',
+                        `updated_at` = CURRENT_TIMESTAMP";
+            if (!@mysqli_query($con, $struckSql)) {
+                $stats['errors'][] = "MySQL Error on companies_struck_off batch: " . mysqli_error($con);
+            }
+
+            // 2. Sync into companies_incorporated table
             $sql = "INSERT INTO `companies_incorporated` 
                     (`category`, `cin`, `company_name`, `class`, `company_type`, `activity_code`, `status`, `report_month`) 
                     VALUES " . implode(",\n", $valuesSql) . "
@@ -620,6 +646,192 @@ function import_mca_struck_off_excel($filePath, $con, $forcedReportMonth = null)
     $stats['duration'] = round(microtime(true) - $timeStart, 2);
     $stats['status'] = empty($stats['errors']) ? 'success' : 'partial';
     $stats['message'] = "Successfully updated {$stats['total']} struck-off records (Indian: " . number_format($stats['INDIAN']) . ", LLP: " . number_format($stats['LLP']) . ") in {$stats['duration']}s.";
+
+    return $stats;
+}
+
+/**
+ * Fast CSV Importer for MCA Strike Off / Struck Off Company & LLP Reports
+ */
+function import_mca_struck_off_csv($filePath, $con, $forcedReportMonth = null) {
+    if (!file_exists($filePath)) {
+        return ['status' => 'error', 'message' => 'File does not exist: ' . $filePath];
+    }
+
+    if (function_exists('init_struck_off_table')) {
+        init_struck_off_table();
+    }
+
+    $timeStart = microtime(true);
+    $handle = @fopen($filePath, 'r');
+    if (!$handle) {
+        return ['status' => 'error', 'message' => 'Unable to open CSV file.'];
+    }
+
+    $autoMonth = $forcedReportMonth ?: date('Y-m');
+    $strikeDate = null;
+    $headerFound = false;
+    $colMap = [];
+    $detectedDefaultType = 'INDIAN';
+
+    $stats = [
+        'INDIAN' => 0,
+        'LLP' => 0,
+        'FOREIGN' => 0,
+        'total' => 0,
+        'errors' => []
+    ];
+
+    $batch = [];
+    $batchSize = 1000;
+
+    $flushCsvBatch = function(&$batch) use ($con, &$stats) {
+        if (empty($batch)) return;
+
+        $valuesSql = [];
+        $struckValuesSql = [];
+        foreach ($batch as $row) {
+            $cCategory = mysqli_real_escape_string($con, $row['category']);
+            $cCin = mysqli_real_escape_string($con, substr($row['cin'], 0, 50));
+            $cName = mysqli_real_escape_string($con, substr($row['company_name'], 0, 255));
+            $cClass = mysqli_real_escape_string($con, substr($row['class'], 0, 50));
+            $cType = mysqli_real_escape_string($con, substr($row['company_type'], 0, 100));
+            $cAct = mysqli_real_escape_string($con, substr($row['activity_code'], 0, 50));
+            $cMonth = mysqli_real_escape_string($con, substr($row['report_month'], 0, 20));
+            $cStrikeDate = !empty($row['strike_off_date']) ? "'" . mysqli_real_escape_string($con, $row['strike_off_date']) . "'" : "NULL";
+
+            $valuesSql[] = "('$cCategory', '$cCin', '$cName', '$cClass', '$cType', '$cAct', 'STRUCK_OFF', '$cMonth')";
+            $struckValuesSql[] = "('$cCategory', '$cCin', '$cName', '$cClass', '$cType', '$cAct', $cStrikeDate, '$cMonth', 'Section 248', 'STRUCK_OFF')";
+        }
+
+        $struckSql = "INSERT INTO `companies_struck_off`
+                (`category`, `cin`, `company_name`, `class`, `company_type`, `activity_code`, `strike_off_date`, `report_month`, `section_notice`, `status`)
+                VALUES " . implode(",\n", $struckValuesSql) . "
+                ON DUPLICATE KEY UPDATE
+                    `company_name` = IF(VALUES(`company_name`) != '', VALUES(`company_name`), `company_name`),
+                    `category` = IF(VALUES(`category`) != '', VALUES(`category`), `category`),
+                    `class` = IF(VALUES(`class`) != '', VALUES(`class`), `class`),
+                    `company_type` = IF(VALUES(`company_type`) != '', VALUES(`company_type`), `company_type`),
+                    `activity_code` = IF(VALUES(`activity_code`) != '', VALUES(`activity_code`), `activity_code`),
+                    `strike_off_date` = COALESCE(VALUES(`strike_off_date`), `strike_off_date`),
+                    `report_month` = IF(VALUES(`report_month`) != '', VALUES(`report_month`), `report_month`),
+                    `status` = 'STRUCK_OFF',
+                    `updated_at` = CURRENT_TIMESTAMP";
+        if (!@mysqli_query($con, $struckSql)) {
+            $stats['errors'][] = "MySQL Error on companies_struck_off CSV batch: " . mysqli_error($con);
+        }
+
+        $sql = "INSERT INTO `companies_incorporated`
+                (`category`, `cin`, `company_name`, `class`, `company_type`, `activity_code`, `status`, `report_month`)
+                VALUES " . implode(",\n", $valuesSql) . "
+                ON DUPLICATE KEY UPDATE
+                    `status` = 'STRUCK_OFF',
+                    `company_name` = IF(VALUES(`company_name`) != '' AND (`company_name` = '' OR `company_name` IS NULL), VALUES(`company_name`), `company_name`),
+                    `updated_at` = CURRENT_TIMESTAMP";
+        if (!mysqli_query($con, $sql)) {
+            $stats['errors'][] = "MySQL Error on struck off CSV batch: " . mysqli_error($con);
+        } else {
+            $stats['total'] += count($batch);
+            foreach ($batch as $bRow) {
+                if (isset($stats[$bRow['category']])) {
+                    $stats[$bRow['category']]++;
+                }
+            }
+        }
+        $batch = [];
+    };
+
+    while (($row = fgetcsv($handle)) !== false) {
+        if (empty(array_filter($row, function($v) { return trim((string)$v) !== ''; }))) {
+            continue;
+        }
+
+        if (!$headerFound) {
+            foreach ($row as $idx => $cellVal) {
+                $uVal = strtoupper(trim((string)$cellVal));
+                if (strpos($uVal, 'LLP') !== false) {
+                    $detectedDefaultType = 'LLP';
+                }
+                if (preg_match('/(\d{4}-\d{2}-\d{2})/', (string)$cellVal, $dm)) {
+                    $strikeDate = $dm[1];
+                    if (empty($forcedReportMonth)) $autoMonth = substr($dm[1], 0, 7);
+                } elseif (preg_match('/(\d{2})\/(\d{2})\/(\d{4})/', (string)$cellVal, $dm)) {
+                    $strikeDate = $dm[3] . '-' . $dm[2] . '-' . $dm[1];
+                    if (empty($forcedReportMonth)) $autoMonth = $dm[3] . '-' . $dm[2];
+                }
+            }
+
+            foreach ($row as $idx => $cellVal) {
+                $cUpper = strtoupper(trim((string)$cellVal));
+                if (in_array($cUpper, ['CIN', 'LLPIN', 'FCIN', 'CIN/LLPIN', 'CORPORATE IDENTIFICATION NUMBER'])) {
+                    $headerFound = true;
+                    $colMap['cin'] = $idx;
+                    if (strpos($cUpper, 'LLP') !== false) $detectedDefaultType = 'LLP';
+                } elseif ($headerFound && (strpos($cUpper, 'NAME') !== false || strpos($cUpper, 'COMPANY') !== false || strpos($cUpper, 'LLP') !== false)) {
+                    if (!isset($colMap['company_name'])) $colMap['company_name'] = $idx;
+                }
+            }
+            if ($headerFound) {
+                foreach ($row as $idx => $cellVal) {
+                    $cUpper = strtoupper(trim((string)$cellVal));
+                    if (strpos($cUpper, 'NAME') !== false || strpos($cUpper, 'COMPANY') !== false || strpos($cUpper, 'LLP') !== false) {
+                        if (!isset($colMap['company_name']) && $idx !== ($colMap['cin'] ?? -1)) {
+                            $colMap['company_name'] = $idx;
+                        }
+                    }
+                }
+                continue;
+            }
+            continue;
+        }
+
+        $cinCol = $colMap['cin'] ?? 1;
+        $nameCol = $colMap['company_name'] ?? 2;
+        $cin = strtoupper(trim((string)($row[$cinCol] ?? '')));
+        $companyName = trim((string)($row[$nameCol] ?? ''));
+
+        if (empty($cin) || strlen($cin) > 40 || in_array($cin, ['CIN', 'LLPIN', 'FCIN'])) {
+            continue;
+        }
+
+        $category = $detectedDefaultType;
+        if (str_starts_with($cin, 'U') || str_starts_with($cin, 'L')) {
+            $category = 'INDIAN';
+        } elseif (strpos($cin, '-') !== false || str_starts_with($cin, 'AA') || str_starts_with($cin, 'AB') || str_starts_with($cin, 'AC')) {
+            $category = 'LLP';
+        } elseif (str_starts_with($cin, 'F')) {
+            $category = 'FOREIGN';
+        }
+
+        $class = ($category === 'LLP') ? 'LLP' : (($category === 'FOREIGN') ? 'Foreign' : 'Private');
+        $companyType = ($category === 'LLP') ? 'Limited Liability Partnership' : (($category === 'FOREIGN') ? 'Foreign Company' : 'Non-government company');
+        $activityCode = '';
+        if ($category === 'INDIAN' && preg_match('/^[A-Z](\d{2})/', $cin, $m)) {
+            $activityCode = $m[1];
+        }
+
+        $batch[] = [
+            'cin' => $cin,
+            'company_name' => $companyName,
+            'category' => $category,
+            'class' => $class,
+            'company_type' => $companyType,
+            'activity_code' => $activityCode,
+            'strike_off_date' => $strikeDate,
+            'report_month' => $autoMonth
+        ];
+
+        if (count($batch) >= $batchSize) {
+            $flushCsvBatch($batch);
+        }
+    }
+
+    $flushCsvBatch($batch);
+    fclose($handle);
+
+    $stats['duration'] = round(microtime(true) - $timeStart, 2);
+    $stats['status'] = empty($stats['errors']) ? 'success' : 'partial';
+    $stats['message'] = "Successfully updated {$stats['total']} struck-off CSV records (Indian: " . number_format($stats['INDIAN']) . ", LLP: " . number_format($stats['LLP']) . ") in {$stats['duration']}s.";
 
     return $stats;
 }

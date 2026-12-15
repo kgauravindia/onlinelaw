@@ -8,47 +8,55 @@ $success_msg = null;
 
 // Handle file upload
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'upload_excel') {
+    @set_time_limit(300);
+    @ini_set('memory_limit', '1024M');
+
     if (!validate_csrf_token($_POST['csrf_token'] ?? '', 'admin_upload')) {
         $error_msg = "Security token invalid or expired. Please refresh the page.";
     } elseif (!empty($_FILES['excel_file']['name'])) {
-        $validation = validate_uploaded_file($_FILES['excel_file'], ['xlsx']);
+        $validation = validate_uploaded_file($_FILES['excel_file'], ['xlsx', 'csv']);
         if (!$validation['safe']) {
             $error_msg = $validation['error'];
         } else {
             $fileName = sanitize_uploaded_filename($_FILES['excel_file']['name']);
+            $fileExt  = strtolower($validation['extension'] ?? pathinfo($fileName, PATHINFO_EXTENSION));
             $fileTmp = $_FILES['excel_file']['tmp_name'];
             $forcedMonth = !empty($_POST['report_month']) ? trim($_POST['report_month']) : null;
             $reportType = !empty($_POST['report_type']) ? trim($_POST['report_type']) : 'auto';
             
             $uploadDir = '../uploads/reports/';
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
-            }
-            $targetPath = $uploadDir . time() . '_' . $fileName;
-            if (move_uploaded_file($fileTmp, $targetPath)) {
-                // Auto-detect if needed
-                if ($reportType === 'auto') {
-                    $lowerName = strtolower($fileName);
-                    if (strpos($lowerName, 'struck') !== false || strpos($lowerName, 'strike') !== false || strpos($lowerName, 'company-report') !== false || strpos($lowerName, 'llp-report') !== false) {
-                        $reportType = 'struck_off';
-                    } else {
-                        $reportType = 'incorporation';
-                    }
-                }
-
-                if ($reportType === 'struck_off') {
-                    $import_result = import_mca_struck_off_excel($targetPath, $con, $forcedMonth);
-                    $import_result['import_mode'] = 'struck_off';
-                } else {
-                    $import_result = import_mca_incorporation_excel($targetPath, $con, $forcedMonth);
-                    $import_result['import_mode'] = 'incorporation';
-                }
+            if (!is_dir($uploadDir) && !@mkdir($uploadDir, 0755, true)) {
+                $error_msg = "Failed to create upload directory ($uploadDir). Check folder permissions.";
             } else {
-                $error_msg = "Failed to save uploaded file on server.";
+                $targetPath = $uploadDir . time() . '_' . $fileName;
+                if (move_uploaded_file($fileTmp, $targetPath)) {
+                    // Auto-detect if needed
+                    if ($reportType === 'auto') {
+                        $lowerName = strtolower($fileName);
+                        if ($fileExt === 'csv' || strpos($lowerName, 'struck') !== false || strpos($lowerName, 'strike') !== false || strpos($lowerName, 'company-report') !== false || strpos($lowerName, 'llp-report') !== false) {
+                            $reportType = 'struck_off';
+                        } else {
+                            $reportType = 'incorporation';
+                        }
+                    }
+
+                    if ($fileExt === 'csv') {
+                        $import_result = import_mca_struck_off_csv($targetPath, $con, $forcedMonth);
+                        $import_result['import_mode'] = 'struck_off';
+                    } elseif ($reportType === 'struck_off') {
+                        $import_result = import_mca_struck_off_excel($targetPath, $con, $forcedMonth);
+                        $import_result['import_mode'] = 'struck_off';
+                    } else {
+                        $import_result = import_mca_incorporation_excel($targetPath, $con, $forcedMonth);
+                        $import_result['import_mode'] = 'incorporation';
+                    }
+                } else {
+                    $error_msg = "Failed to save uploaded file on server.";
+                }
             }
         }
     } else {
-        $error_msg = "Please select an Excel file to upload.";
+        $error_msg = "Please select an Excel (.xlsx) or CSV (.csv) file to upload.";
     }
 }
 
@@ -166,6 +174,15 @@ if (isset($status_stats_query['data']) && count($status_stats_query['data']) > 0
             $stats_status['ACTIVE'] += (int)$st['cnt'];
         }
     }
+}
+// Also include dedicated companies_struck_off table count
+if (function_exists('init_struck_off_table')) {
+    init_struck_off_table();
+}
+$struck_tbl_q = direct_sql("SELECT COUNT(*) as cnt FROM companies_struck_off");
+$struck_tbl_cnt = (int)($struck_tbl_q['data'][0]['cnt'] ?? 0);
+if ($struck_tbl_cnt > $stats_status['STRUCK_OFF']) {
+    $stats_status['STRUCK_OFF'] = $struck_tbl_cnt;
 }
 
 // Check server file existence
@@ -285,6 +302,14 @@ $server_incorp_size = $server_incorp ? round(filesize('../Incorporation-Report-2
 <?php endif; ?>
 
 <?php if ($import_result): ?>
+    <?php if (($import_result['status'] ?? '') === 'error'): ?>
+        <div class="alert alert-danger shadow-sm border-0 d-flex align-items-center mb-4" style="border-radius: var(--radius-md); gap: 10px;">
+            <i class="fas fa-exclamation-triangle fa-lg"></i>
+            <div>
+                <strong>Import Failed:</strong> <?php echo htmlspecialchars($import_result['message'] ?? 'Unable to process uploaded file.'); ?>
+            </div>
+        </div>
+    <?php else: ?>
     <?php 
     $isStruckResult = (($import_result['import_mode'] ?? '') === 'struck_off');
     $resBorderColor = $isStruckResult ? '#f59e0b' : '#10b981';
@@ -342,6 +367,9 @@ $server_incorp_size = $server_incorp ? round(filesize('../Incorporation-Report-2
                 <a href="manage_companies.php?status=STRUCK_OFF" class="btn btn-sm btn-warning font-weight-bold px-3 text-dark shadow-sm">
                     <i class="fas fa-exclamation-triangle mr-1"></i> View Struck Off Records
                 </a>
+                <a href="../company-struck-off" target="_blank" class="btn btn-sm btn-outline-dark font-weight-bold px-3">
+                    <i class="fas fa-external-link-alt mr-1"></i> Open Public Struck Off Page
+                </a>
             <?php else: ?>
                 <a href="manage_companies.php" class="btn btn-sm btn-primary font-weight-bold px-3 shadow-sm">
                     <i class="fas fa-arrow-right mr-1"></i> View Imported Records
@@ -349,6 +377,7 @@ $server_incorp_size = $server_incorp ? round(filesize('../Incorporation-Report-2
             <?php endif; ?>
         </div>
     </div>
+    <?php endif; ?>
 <?php endif; ?>
 
 <!-- 1-Click Server Struck Off & Report Processors -->
@@ -493,11 +522,11 @@ $server_incorp_size = $server_incorp ? round(filesize('../Incorporation-Report-2
                     </div>
                 </div>
 
-                <div class="custom-dropzone mb-3" onclick="document.getElementById('excelFileInput').click();">
+                <div class="custom-dropzone mb-3" id="excelDropzone" onclick="document.getElementById('excelFileInput').click();">
                     <i class="fas fa-file-excel fa-3x text-success mb-3"></i>
-                    <h6 class="font-weight-bold text-dark mb-1" id="dropzoneTitle">Click or Drag MCA Excel File Here</h6>
-                    <p class="text-muted small mb-0" id="dropzoneSubtitle">Accepts standard Ministry of Corporate Affairs .xlsx reports</p>
-                    <input type="file" name="excel_file" id="excelFileInput" accept=".xlsx" style="display: none;" onchange="handleFileSelected(this);">
+                    <h6 class="font-weight-bold text-dark mb-1" id="dropzoneTitle">Click or Drag MCA Excel / CSV File Here</h6>
+                    <p class="text-muted small mb-0" id="dropzoneSubtitle">Accepts standard Ministry of Corporate Affairs .xlsx or .csv reports</p>
+                    <input type="file" name="excel_file" id="excelFileInput" accept=".xlsx,.csv" style="display: none;" onchange="handleFileSelected(this);">
                 </div>
 
                 <div class="form-group mb-3">
@@ -552,6 +581,34 @@ $server_incorp_size = $server_incorp ? round(filesize('../Incorporation-Report-2
 </div>
 
 <script>
+const dropzone = document.getElementById('excelDropzone');
+const fileInput = document.getElementById('excelFileInput');
+
+if (dropzone && fileInput) {
+    ['dragenter', 'dragover'].forEach(evtName => {
+        dropzone.addEventListener(evtName, function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.style.borderColor = '#2563eb';
+            dropzone.style.background = '#eff6ff';
+        });
+    });
+    ['dragleave', 'drop'].forEach(evtName => {
+        dropzone.addEventListener(evtName, function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.style.borderColor = '';
+            dropzone.style.background = '';
+        });
+    });
+    dropzone.addEventListener('drop', function(e) {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            fileInput.files = e.dataTransfer.files;
+            handleFileSelected(fileInput);
+        }
+    });
+}
+
 function handleFileSelected(input) {
     if (input.files && input.files[0]) {
         const file = input.files[0];
