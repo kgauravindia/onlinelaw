@@ -501,6 +501,9 @@ $website_schema = [
 						<button type="button" class="hero-tab-pill" data-action="company-incorporation" data-name="q" data-placeholder="Enter Company Name, CIN (e.g. U47713DC2026PTC474566), or LLP..." data-icon="fas fa-building">
 							<i class="fas fa-building"></i> Company (CIN)
 						</button>
+						<button type="button" class="hero-tab-pill" data-action="company-struck-off" data-name="q" data-placeholder="Search Struck Off / Dissolved Company, LLP Name, or CIN/LLPIN..." data-icon="fas fa-ban">
+							<i class="fas fa-ban"></i> Struck Off
+						</button>
 						<button type="button" class="hero-tab-pill" data-action="nic" data-name="q" data-placeholder="Search 2,715 NIC activity codes or industries (e.g. Software, 47713, Hospital)..." data-icon="fas fa-sitemap">
 							<i class="fas fa-sitemap"></i> NIC 2025 Codes
 						</button>
@@ -545,6 +548,7 @@ $website_schema = [
 						<a href="<?php echo $base_url; ?>bank-finder" class="hero-quick-tag text-success font-weight-bold"><i class="fas fa-landmark"></i> Cascading Bank Finder</a>
 						<a href="<?php echo $base_url; ?>pincode-finder" class="hero-quick-tag text-primary font-weight-bold"><i class="fas fa-map-marked-alt"></i> Cascading PIN Finder</a>
 						<a href="<?php echo $base_url; ?>company-incorporation" class="hero-quick-tag"><i class="fas fa-building text-primary"></i> 2026 Incorporations</a>
+						<a href="<?php echo $base_url; ?>company-struck-off" class="hero-quick-tag"><i class="fas fa-ban text-warning"></i> Struck Off Companies</a>
 						<a href="<?php echo $base_url; ?>nic?division=62" class="hero-quick-tag"><i class="fas fa-sitemap text-warning"></i> NIC Software (62)</a>
 						<a href="<?php echo $base_url; ?>bank-ifsc?ifsc=SBIN0000691" class="hero-quick-tag"><i class="fas fa-university text-info"></i> SBI Main IFSC</a>
 						<a href="<?php echo $base_url; ?>pincode?pincode=110001" class="hero-quick-tag"><i class="fas fa-map-pin text-danger"></i> PIN 110001 (New Delhi)</a>
@@ -676,6 +680,26 @@ $website_schema = [
 					<div class="pt-3 border-top" style="border-color: rgba(226, 232, 240, 0.8) !important;">
 						<a href="<?php echo $base_url; ?>company-incorporation" class="tool-card-link" style="color: #ff671f;">
 							Search Companies <i class="fas fa-arrow-right ml-1"></i>
+						</a>
+					</div>
+				</div>
+			</div>
+
+			<!-- Card 3b: Company Struck Off -->
+			<div class="col-lg-4 col-md-6 col-12 mb-4 d-flex">
+				<div class="modern-tool-card w-100">
+					<div class="tool-card-glow-bg" style="background: #d97706;"></div>
+					<span class="tool-card-badge" style="background: #fef3c7; color: #b45309;">Section 248</span>
+					<div>
+						<div class="tool-icon-squircle" style="background: #fef3c7; color: #d97706;">
+							<i class="fas fa-ban"></i>
+						</div>
+						<h3 class="tool-card-title">Company Struck Off</h3>
+						<p class="tool-card-desc">Verify dissolved and struck-off Indian Companies &amp; LLPs from official ROC / MCA Section 248 strike-off reports.</p>
+					</div>
+					<div class="pt-3 border-top" style="border-color: rgba(226, 232, 240, 0.8) !important;">
+						<a href="<?php echo $base_url; ?>company-struck-off" class="tool-card-link" style="color: #d97706;">
+							Check Struck Off List <i class="fas fa-arrow-right ml-1"></i>
 						</a>
 					</div>
 				</div>
@@ -1027,6 +1051,7 @@ document.addEventListener('DOMContentLoaded', function() {
         'bank-ifsc': 'Tip: Enter 11-digit IFSC code (e.g. SBIN0000691, HDFC0000001, ICIC0000002)',
         'pincode': 'Tip: Enter 6-digit postal PIN code (e.g. 110001, 841301, 400001)',
         'company-incorporation': 'Tip: Enter Company Name or 21-digit Corporate Identity Number (CIN)',
+        'company-struck-off': 'Tip: Enter Struck Off Company/LLP Name or CIN/LLPIN (e.g. AAA-7505)',
         'nic': 'Tip: Search 2 to 5-digit NIC 2025 activity code or sector (e.g. 6201, Software)',
         'gst-hsn-sac': 'Tip: Search 4 to 8-digit HSN code or product name (e.g. 8471, Computer)',
         'passport': 'Tip: Enter City, Passport Seva Kendra (PSK), or RPO name (e.g. Patna, Delhi)'
